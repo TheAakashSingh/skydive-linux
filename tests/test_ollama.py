@@ -1,6 +1,6 @@
 import json
 import pytest
-from skydive_linux.ollama import OllamaError,_validate_host,generate
+from skydive_linux.ollama import _validate_host,generate
 
 class FakeResponse:
     def __init__(self,payload):self.payload=payload
@@ -20,7 +20,7 @@ def test_generate_uses_json_mode_and_local_endpoint(monkeypatch):
         seen["url"]=request.full_url
         seen["payload"]=json.loads(request.data)
         seen["timeout"]=timeout
-        return FakeResponse(b'{"response":"{\\\\"summary\\\\":\\\\"ok\\\\",\\\\"steps\\\\":[]}"}')
+        return FakeResponse(json.dumps({"response": json.dumps({"summary": "ok", "steps": []})}).encode())
     monkeypatch.setattr("urllib.request.urlopen",fake_open)
     result=generate("plan",output_format="json")
     assert result.startswith("{")
