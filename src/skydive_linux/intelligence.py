@@ -16,7 +16,10 @@ def _inside_root(path: Path, root: Path) -> bool:
 def analyze_project(root: str | Path, max_files: int = 5000) -> dict[str, Any]:
     if not isinstance(max_files, int) or isinstance(max_files, bool) or not 1 <= max_files <= 20_000:
         raise ValueError("max_files must be an integer between 1 and 20000")
-    base=Path(root).expanduser().resolve(strict=True)
+    try:
+        base=Path(root).expanduser().resolve(strict=True)
+    except FileNotFoundError as exc:
+        raise NotADirectoryError(str(root)) from exc
     if not base.is_dir():
         raise NotADirectoryError(str(base))
     files=[]; imports: dict[str,int]={}; symbols=[]; errors=[]; count=0

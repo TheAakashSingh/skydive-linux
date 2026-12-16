@@ -36,7 +36,10 @@ class ToolRegistry:
     def _workspace_path(self, raw_path: str) -> Path:
         if not isinstance(raw_path, str) or not raw_path.strip():
             raise ValueError("A workspace path is required")
-        target = Path(raw_path).expanduser().resolve(strict=True)
+        try:
+            target = Path(raw_path).expanduser().resolve(strict=True)
+        except FileNotFoundError as exc:
+            raise NotADirectoryError(raw_path) from exc
         if not target.is_dir():
             raise NotADirectoryError(str(target))
         if not any(target == root or root in target.parents for root in self.workspace_roots):

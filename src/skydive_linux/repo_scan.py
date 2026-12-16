@@ -23,7 +23,10 @@ def scan_repository(root: str | Path, max_file_bytes: int = 1_000_000) -> dict[s
     """Inventory UTF-8 files and flag likely secrets without exposing matched values."""
     if not isinstance(max_file_bytes, int) or isinstance(max_file_bytes, bool) or not 1 <= max_file_bytes <= 10_000_000:
         raise ValueError("max_file_bytes must be an integer between 1 and 10000000")
-    base = Path(root).expanduser().resolve(strict=True)
+    try:
+        base = Path(root).expanduser().resolve(strict=True)
+    except FileNotFoundError as exc:
+        raise NotADirectoryError(f"Repository path does not exist: {root}") from exc
     if not base.is_dir():
         raise NotADirectoryError(f"Repository path is not a directory: {base}")
     files: list[dict[str, Any]] = []
