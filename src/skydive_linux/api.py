@@ -104,10 +104,10 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
             self._json(404, {"error": "resource_not_found"})
         except PermissionError as exc:
             self._json(403, {"error": str(exc)})
-        except (ValueError, TypeError) as exc:
-            self._json(400, {"error": str(exc)})
         except InvalidTransition as exc:
             self._json(409, {"error": str(exc)})
+        except (ValueError, TypeError) as exc:
+            self._json(400, {"error": str(exc)})
         except Exception:
             self._json(500, {"error": "internal_error"})
 
