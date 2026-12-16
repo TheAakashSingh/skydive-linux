@@ -10,6 +10,7 @@ from .repo_scan import scan_repository
 from .intelligence import analyze_project
 from .ollama import generate
 from .api import serve as serve_api
+from .config.settings import load_settings
 
 def _observe_desktop(args):
     if not args.confirm: raise PermissionError("Desktop accessibility observation requires --confirm")
@@ -21,6 +22,18 @@ def _browser_open(args):
     with BrowserController(policy,headless=not args.headed) as browser:
         opened=browser.open(args.url,confirmed=True)
         return {"page":opened,"snapshot":browser.snapshot()}
+
+def _serve(args):
+    settings=load_settings(args.config)
+    return serve_api(
+        args.host or settings.api_host,
+        args.port or settings.api_port,
+        args.audit_log or settings.audit_path,
+        args.workspace if args.workspace else list(settings.workspace_roots),
+        args.task_db or settings.task_db,
+        args.model or settings.model_name,
+        args.ollama_url or settings.ollama_url,
+    )
 
 def build_parser()->argparse.ArgumentParser:
     parser=argparse.ArgumentParser(prog="skydive",description="Local-first Linux agent and repository intelligence toolkit")
@@ -47,12 +60,12 @@ def build_parser()->argparse.ArgumentParser:
     ask.add_argument("prompt");ask.add_argument("--model",default="qwen2.5:3b");ask.add_argument("--host",default="http://127.0.0.1:11434")
     ask.set_defaults(func=lambda a:{"model":a.model,"response":generate(a.prompt,a.model,a.host)})
     server=sub.add_parser("serve",help="Start the loopback-only local agent API and dashboard")
-    server.add_argument("--host",default="127.0.0.1");server.add_argument("--port",type=int,default=8765)
-    server.add_argument("--audit-log",default="~/.local/state/skydive/audit.jsonl")
-    server.add_argument("--task-db",default="~/.local/state/skydive/tasks.sqlite3")
-    server.add_argument("--model",default="qwen2.5:3b");server.add_argument("--ollama-url",default="http://127.0.0.1:11434")
+    server.add_argument("--config",default=None,help="Optional TOML configuration file");server.add_argument("--host",default=None);server.add_argument("--port",type=int,default=None)
+    server.add_argument("--audit-log",default=None)
+    server.add_argument("--task-db",default=None)
+    server.add_argument("--model",default=None);server.add_argument("--ollama-url",default=None)
     server.add_argument("--workspace",action="append",default=[],help="Allowed workspace root (repeatable)")
-    server.set_defaults(func=lambda a:serve_api(a.host,a.port,a.audit_log,a.workspace,a.task_db,a.model,a.ollama_url))
+    server.set_defaults(func=_serve)
     return parser
 
 def main()->None:
