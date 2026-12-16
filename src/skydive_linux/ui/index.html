@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Skydive Linux</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body><header class="topbar"><div class="brand-mark">S</div><div><strong>Skydive Linux</strong><p>Local agent workspace</p></div><span class="local-pill">LOCAL · OLLAMA</span></header>
+<main><section class="hero"><p class="eyebrow">COMPUTER-USE AGENT · ALPHA</p><h1>What should Skydive work on?</h1><p class="muted">Describe a repository task. Skydive prepares a read-only plan for review. Nothing executes without your approval.</p>
+<form id="task-form"><label for="prompt">Task description</label><textarea id="prompt" rows="4" maxlength="8000" placeholder="Analyze the architecture of ~/projects/my-app..." required></textarea><div class="form-footer"><span id="connection">Checking local agent…</span><button id="plan-button" type="submit">Prepare plan →</button></div></form></section>
+<section id="result-section" class="panel hidden" aria-live="polite"><div class="section-head"><div><p class="eyebrow">PROPOSED WORKFLOW</p><h2 id="plan-title">Plan</h2></div><span class="approval-pill">Approval required</span></div><div id="steps"></div></section>
+<section class="panel"><div class="section-head"><div><p class="eyebrow">LOCAL HISTORY</p><h2>Recent tasks</h2></div><button id="refresh" class="secondary" type="button">Refresh</button></div><div id="tasks" class="task-list"><p class="muted">Loading tasks…</p></div></section>
+<footer>Independent open-source project. Model output is untrusted; actions are separately validated and approved.</footer></main></body></html>
