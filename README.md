@@ -3,31 +3,23 @@
 [![CI](https://github.com/TheAakashSingh/skydive-linux/actions/workflows/ci.yml/badge.svg)](https://github.com/TheAakashSingh/skydive-linux/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-An independent, Linux-first toolkit for repository intelligence, local AI and cautious desktop actions.
+An independent, Linux-first local agent for repository intelligence and carefully permissioned computer-use foundations.
 
-**Project status:** Alpha, version 0.1.0. Not affiliated with, endorsed by, or an official port of OpenAI or any other vendor's proprietary software.
+**Project status:** Alpha, version 0.1.0. This is an independent project, not affiliated with or an official port of OpenAI or any other vendor.
 
-## Current capabilities
+## Implemented capabilities
 
-- Read-only repository inventory and SHA-256 fingerprints.
-- Heuristic credential-risk patterns that never print matched values.
-- Python AST symbols/import analysis and heuristic JS/TS import references.
-- Wayland/X11 session diagnostics.
-- Confirmed HTTP(S) URL opening only; no arbitrary input injection.
-- Optional Ollama prompt support restricted to localhost, with no cloud fallback.
-- Loopback-only local HTTP API for health checks and in-memory task creation/listing/cancellation.
-- Thread-safe task lifecycle state machine with guarded transitions.
-- Append-only JSONL audit events stored with owner-only file permissions.
-- Workspace-scoped \`repo.inspect\` and \`repo.analyze\` tools, with one-time approval tokens before execution.
-
-## Project structure
-
-The repository is organized by subsystem so that model providers, orchestration,
-tools, desktop backends, browser automation, persistence, security, and the UI
-can evolve independently.
-
-See [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) for the complete directory
-map and the implementation status of each layer.
+- Read-only repository inventory, SHA-256 fingerprints, and heuristic credential-risk detection.
+- Python AST symbols/import analysis and heuristic JavaScript/TypeScript references.
+- Workspace-confined filesystem listing, reading, and search; sensitive paths are blocked and likely credential lines are redacted.
+- Local Ollama prompt and planning adapter; no automatic cloud fallback.
+- Strict JSON plan validation limited to registered read-only tools.
+- One-time, expiring approvals before repository/filesystem tools execute.
+- Durable SQLite task state and append-only local JSONL audit events.
+- Loopback-only HTTP API and local dashboard for plan review, approvals, execution, and task history.
+- Bounded, read-only AT-SPI accessibility observation when the system dependency is available.
+- Optional Playwright browser navigation and text observation with explicit confirmation and a domain allowlist.
+- Wayland/X11 session diagnostics and explicit HTTP(S) URL opening.
 
 ## Install
 
@@ -37,65 +29,64 @@ Python 3.10+:
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-pip install .
-\`\`\`
-
-Development:
-
-\`\`\`bash
 pip install -e ".[dev]"
-pytest -q
-ruff check . --select F
 \`\`\`
 
-## Commands
+Optional browser support:
 
 \`\`\`bash
-skydive doctor
-skydive inspect ~/your-project --out report.json
-skydive analyze ~/your-project --out architecture.json
-skydive open-url https://example.com --confirm
-skydive ask "Summarize the architecture report" --model qwen2.5:3b
+pip install -e ".[browser]"
+playwright install chromium
+\`\`\`
+
+AT-SPI support requires your distribution's accessibility packages, for example on Ubuntu:
+
+\`\`\`bash
+sudo apt install python3-pyatspi at-spi2-core
+\`\`\`
+
+Depending on the Python environment, the system package may need to be made visible to the virtual environment. Desktop observation remains read-only.
+
+## Run the local agent
+
+Start Ollama and pull a small CPU-friendly model:
+
+\`\`\`bash
+ollama pull qwen2.5:3b
+\`\`\`
+
+Start Skydive with an explicitly allowed workspace:
+
+\`\`\`bash
 skydive serve --host 127.0.0.1 --port 8765 --workspace ~/projects
 \`\`\`
 
-The API binds to loopback only. Configure one or more allowed repository roots
-with repeatable \`--workspace\` flags. It exposes \`GET /health\`, task endpoints
-under \`/v1/tasks\`, and an explicit repository-action approval flow under
-\`/v1/actions\`: propose a \`repo.inspect\` or \`repo.analyze\` action, approve its
-preview to receive a one-time token, then execute with that token. Task and
-approval state are currently in memory and reset when the server restarts. The
-API does not yet autonomously plan desktop actions.
+Open http://127.0.0.1:8765 in your browser. Describe a repository task, review the proposed steps, approve every step, then separately execute them. The planner currently supports only read-only repository and filesystem tools.
 
-Ollama must be installed and running locally at
-\`http://127.0.0.1:11434\`. Pull a model separately, e.g.
-\`ollama pull qwen2.5:3b\`. Skydive does not call a cloud model.
+## CLI
 
-## Safety
+\`\`\`bash
+skydive doctor
+skydive inspect ~/projects/my-app --out report.json
+skydive analyze ~/projects/my-app --out architecture.json
+skydive ask "Explain this architecture" --model qwen2.5:3b
+skydive observe-desktop --confirm
+skydive browser-open https://example.com --allow-domain example.com --confirm
+skydive open-url https://example.com --confirm
+\`\`\`
 
-Scanning is read-only. URL opening requires the explicit \`--confirm\` flag.
-Ollama is restricted to loopback hosts. No shell command execution, arbitrary
-keyboard/mouse control, screenshot capture, browser automation, autonomous
-planning, or action execution is implemented. Treat all analysis as advisory,
-not a full security audit.
+## Safety model
 
-## Roadmap
+The model is an untrusted planner, not an authority. It cannot register tools, bypass validation, or execute arbitrary commands. The current planner can propose only read-only repository and filesystem operations. Workspace paths are checked at proposal and execution time; symlink escapes are rejected. Approval tokens are single-use and expire. The API binds to loopback and persists task state locally.
 
-- [x] Repository inventory and heuristic secret-risk scan
-- [x] Python AST symbol/import inventory
-- [x] Wayland/X11 diagnostics
-- [x] Confirmed URL opening
-- [x] Local Ollama prompt adapter
-- [x] Local loopback task API and guarded task lifecycle foundation
-- [x] Append-only local audit events
-- [x] Workspace-scoped read-only repository tools and one-time approval gate
-- [x] Modular subsystem folder structure
-- [ ] Persistent task store and auditable multi-step plans
-- [ ] Full JavaScript/TypeScript AST via Tree-sitter
-- [ ] AT-SPI accessible UI inspection and separately permissioned actions
-- [ ] Agent planning/execution loop and verification engine
-- [ ] Browser automation and local dashboard
+No arbitrary shell execution, file writes/deletes, global keyboard/mouse injection, browser form submission, downloads, purchases, or external messaging are enabled. AT-SPI observation may expose on-screen application metadata and should be used only when you intend that access. Browser navigation is separately allowlisted. This alpha implementation is not yet a fully autonomous computer-use agent or a security-audited release.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
-[SECURITY.md](SECURITY.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
-MIT License.
+## Development
+
+\`\`\`bash
+pip install -e ".[dev]"
+ruff check . --select F
+pytest -q
+\`\`\`
+
+See [architecture](docs/ARCHITECTURE.md), [project structure](docs/PROJECT_STRUCTURE.md), [security](SECURITY.md), and [contributing](CONTRIBUTING.md).
