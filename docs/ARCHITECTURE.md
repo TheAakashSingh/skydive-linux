@@ -43,11 +43,11 @@ flowchart TB
 
 - **CLI (Implemented):** `doctor`, `inspect`, `analyze`, `open-url`, and `ask`.
 - **Local web UI (Planned):** task timeline, screenshot/observation viewer, proposed-action review, approvals, and audit history.
-- **Local API (Planned):** loopback-only FastAPI service. No public bind by default.
+- **Local API (Implemented, foundation):** loopback-only standard-library HTTP service (`skydive serve`) for health and task lifecycle endpoints. No public bind by default. Task state is currently in memory.
 
-### B. Orchestration layer (Planned)
+### B. Orchestration layer (Foundation implemented; agent loop planned)
 
-A deterministic state machine owns each task:
+A deterministic, thread-safe task state machine owns each task (implemented). The autonomous observe/plan/approve/execute/verify loop is still planned. Current task records are in-memory and are not durable across restarts. Target lifecycle:
 
 `IDLE → OBSERVE → PLAN → APPROVAL_REQUIRED → EXECUTE → VERIFY → COMPLETE`
 
@@ -57,7 +57,7 @@ Any step can transition to `CANCELLED` or `FAILED`. A model may propose a plan, 
 
 - **Ollama adapter (Implemented):** standard-library HTTP client restricted to localhost; no automatic cloud fallback.
 - **Provider interface (Planned):** normalized chat, structured output, model metadata, timeout and cancellation.
-- **Context builder (Planned):** sends only task-relevant snippets and redacts likely secrets before inference.
+- **Context builder (Planned):** sends only task-relevant snippets and redacts likely secrets before inference.\n- **Task lifecycle (Foundation implemented):** guarded state transitions and task cancellation; no automatic model planning or tool execution yet.
 - Model output is untrusted input. Validate it against strict schemas before it can become a proposed action.
 
 ### D. Tool registry
@@ -68,7 +68,7 @@ Every tool has a stable name, JSON input schema, risk class, timeout, required p
 |---|---|---|
 | Repository scanner | File inventory, hashes, heuristic secret detection | Implemented |
 | Source intelligence | Python AST; heuristic JS/TS references | Implemented |
-| Desktop diagnostics | Detect session and environment | Implemented |
+| Desktop diagnostics | Detect session and environment | Implemented |\n| Local task API | Loopback health and in-memory task lifecycle endpoints | Implemented (foundation) |\n| Audit log | Owner-only append-only JSONL event log | Implemented (foundation) |
 | URL opening | Explicitly confirmed HTTP(S) navigation | Implemented |
 | Accessible UI tree | Read application accessibility tree | Planned |
 | Desktop actions | Click/type/scroll through permissioned backend | Planned |
@@ -160,10 +160,10 @@ A future multi-device mode would require authenticated transport, device pairing
 - Wayland/X11 environment diagnostics.
 - Explicitly confirmed HTTP(S) URL opening.
 - Localhost-only Ollama prompt adapter.
-- Default-deny policy object and tests.
+- Default-deny policy object and tests.\n- Loopback-only HTTP API for task creation, retrieval, listing and cancellation.\n- Thread-safe task state machine with validated transitions.\n- Append-only JSONL audit log with owner-only permissions.
 
 **Planned**
-- FastAPI local service and web dashboard.
+- Durable SQLite task/audit store and richer task API.\n- Agent planning/execution loop, approval tokens and verification engine.\n- FastAPI local service and web dashboard.
 - AT-SPI accessibility observation.
 - Portal-based Wayland capture and remote-desktop actions.
 - Permissioned X11 interaction adapter.
