@@ -67,3 +67,32 @@ def test_api_health_and_create_task(tmp_path):
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_api_requires_approval_before_repository_action(tmp_path):
+    from skydive_linux.tool_registry import ApprovalGate, ToolRegistry
+    (tmp_path / "app.py").write_text("class App:\n    pass\n", encoding="utf-8")
+    approvals = ApprovalGate(ToolRegistry([tmp_path]))
+    server = AgentHTTPServer(("127.0.0.1", 0), TaskManager(), AuditLog(tmp_path / "audit.jsonl"), approvals)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = "http://127.0.0.1:" + str(server.server_port)
+    try:
+        proposal = urllib.request.Request(base + "/v1/actions", data=json.dumps({"tool": "repo.analyze", "arguments": {"path": str(tmp_path)}}).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(proposal) as response:
+            action = json.loads(response.read())["action"]
+        execute = urllib.request.Request(base + "/v1/actions/" + action["id"] + "/execute", data=json.dumps({"approval_token": "invalid"}).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        with pytest.raises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(execute)
+        assert error.value.code == 403
+        approval = urllib.request.Request(base + "/v1/actions/" + action["id"] + "/approve", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(approval) as response:
+            token = json.loads(response.read())["approval_token"]
+        execute = urllib.request.Request(base + "/v1/actions/" + action["id"] + "/execute", data=json.dumps({"approval_token": token}).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(execute) as response:
+            result = json.loads(response.read())["result"]
+            assert result["summary"]["source_files"] == 1
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
