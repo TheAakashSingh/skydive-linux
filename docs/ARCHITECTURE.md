@@ -42,12 +42,12 @@ flowchart TB
 ### A. Experience layer
 
 - **CLI (Implemented):** `doctor`, `inspect`, `analyze`, `open-url`, and `ask`.
-- **Local web UI (Planned):** task timeline, screenshot/observation viewer, proposed-action review, approvals, and audit history.
-- **Local API (Implemented, foundation):** loopback-only standard-library HTTP service (`skydive serve`) for health and task lifecycle endpoints. No public bind by default. Task state is currently in memory.
+- **Local web UI (Implemented, alpha):** task history, model plan review, separate approve/execute controls, and an AT-SPI observation panel for explicit accessible-action proposals. Screenshot viewing is planned.
+- **Local API (Implemented, alpha):** loopback-only standard-library HTTP service (`skydive serve`) for task lifecycle, model planning, action approvals, desktop observation, and dashboard assets. Durable task state uses local SQLite; pending approval tokens remain in memory and expire.
 
 ### B. Orchestration layer (Foundation implemented; agent loop planned)
 
-A deterministic, thread-safe task state machine owns each task (implemented). The autonomous observe/plan/approve/execute/verify loop is still planned. Current task records are in-memory and are not durable across restarts. Target lifecycle:
+A deterministic, thread-safe task state machine owns each task (implemented) with SQLite persistence. The current model planner proposes bounded read-only repository/filesystem steps; the user approves every step, and the task completes after all approved steps execute. The desktop panel separately supports manually selected AT-SPI actions behind the same approval gate. A general autonomous observe/plan/replan loop and postcondition verifier remain planned. Target lifecycle:
 
 `IDLE → OBSERVE → PLAN → APPROVAL_REQUIRED → EXECUTE → VERIFY → COMPLETE`
 
@@ -62,8 +62,8 @@ Any step can transition to `CANCELLED` or `FAILED`. A model may propose a plan, 
 
 ### D. Task lifecycle and approval
 
-- **Task lifecycle (Foundation implemented):** guarded state transitions and task cancellation; no automatic model planning yet.
-- **Approval gate (Implemented):** typed, workspace-scoped repository tools require a one-time approval token before execution.
+- **Task lifecycle (Implemented, alpha):** guarded transitions, cancellation, durable SQLite task records, and restart recovery for stale in-flight tasks.
+- **Approval gate (Implemented, alpha):** single-use expiring tokens; repository/filesystem operations and manually selected AT-SPI actions require approval.
 
 ### E. Tool registry
 
@@ -74,13 +74,13 @@ Every tool has a stable name, JSON input schema, risk class, timeout, required p
 | Repository scanner | File inventory, hashes, heuristic secret detection | Implemented |
 | Source intelligence | Python AST; heuristic JS/TS references | Implemented |
 | Desktop diagnostics | Detect session and environment | Implemented |
-| Local task API | Loopback health and in-memory task lifecycle endpoints | Implemented (foundation) |
+| Local task API | Loopback API, persistent tasks, local dashboard | Implemented (alpha) |
 | Audit log | Owner-only append-only JSONL event log | Implemented (foundation) |
-| Repository tool registry | Workspace-scoped inspect/analyze tools with approval tokens | Implemented (foundation) |
+| Repository/filesystem tools | Workspace-scoped scan, analyze, list, read, search with approval tokens | Implemented (alpha) |
 | URL opening | Explicitly confirmed HTTP(S) navigation | Implemented |
-| Accessible UI tree | Read application accessibility tree | Planned |
-| Desktop actions | Click/type/scroll through permissioned backend | Planned |
-| Browser automation | DOM-first browser tasks through Playwright | Planned |
+| Accessible UI tree | Bounded AT-SPI role/name/action observation | Implemented (optional system dependency) |
+| Desktop actions | Click/press/activate/toggle on revalidated accessible targets | Implemented (manual proposal + approval) |
+| Browser automation | Allowlisted navigation and bounded text snapshot via Playwright | Implemented (optional extra) |
 | Workspace edits | Patch preview, diff, approval, atomic write | Planned |
 
 ## 4. Linux desktop architecture
@@ -89,16 +89,19 @@ Desktop support is an adapter boundary, not a single global automation library.
 
 ### Wayland
 
-Preferred observation and interaction path:
-1. AT-SPI accessibility tree for application semantics.
-2. Desktop portals / XDG RemoteDesktop and ScreenCast interfaces where supported and user-authorized.
-3. Application-specific DBus interfaces where stable and documented.
+Implemented path:
+1. AT-SPI accessibility tree for bounded semantic observation.
+2. AT-SPI click/press/activate/toggle on an exact node path, after explicit approval and target identity revalidation.
+
+Planned path:
+1. Desktop portals / XDG RemoteDesktop and ScreenCast interfaces for visual observation and permissioned input where supported and user-authorized.
+2. Application-specific DBus interfaces where stable and documented.
 
 Wayland intentionally restricts global input injection and screen capture. Do not bypass compositor security or silently switch to privileged input tools.
 
 ### X11
 
-Use AT-SPI first for semantic interaction. A separately permissioned X11 backend may be considered for pointer/keyboard actions where the user session allows it. It must be disabled by default and auditable.
+AT-SPI is the current semantic observation/action path under X11 as well. No XTest, xdotool, or unrestricted global pointer/keyboard backend is implemented. Any future X11-specific input adapter must be separately permissioned and auditable.
 
 ### Shared desktop contract
 
@@ -169,16 +172,21 @@ A future multi-device mode would require authenticated transport, device pairing
 - Explicitly confirmed HTTP(S) URL opening.
 - Localhost-only Ollama prompt adapter.
 - Default-deny policy object and tests.
-- Loopback-only HTTP API for task creation, retrieval, listing and cancellation.
-- Workspace-scoped read-only repository actions behind one-time approval tokens.
+- Loopback-only HTTP API and local dashboard for planning, task history, and approval workflows.
+- Durable SQLite task records and stale-task recovery after restart.
+- Workspace-scoped repository and filesystem read tools behind expiring one-time approvals.
+- Bounded AT-SPI observation and revalidated accessible actions behind approvals.
+- Optional allowlisted Playwright navigation and page text observation.
 - Thread-safe task state machine with validated transitions.
 - Append-only JSONL audit log with owner-only permissions.
 
 **Planned**
-- Durable SQLite task/audit store and richer task API.
-- Agent planning/execution loop and verification engine.
-- Accessibility-backed desktop observation and permissioned actions.
-- Playwright browser adapter and local web dashboard.
+- Full observe/plan/replan loop with context retrieval and postcondition verification.
+- Wayland ScreenCast/RemoteDesktop portal adapter for visual observation and approved input.
+- Carefully scoped keyboard/text entry with sensitive-field blocking.
+- Browser session persistence and approval-gated form interaction.
+- Workspace patch preview and atomic write/rollback workflow.
+- Plugin isolation, richer audit export, release packaging, and supported-desktop integration tests.
 - AT-SPI accessibility observation.
 - Portal-based Wayland capture and remote-desktop actions.
 - Permissioned X11 interaction adapter.

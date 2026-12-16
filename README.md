@@ -17,7 +17,7 @@ An independent, Linux-first local agent for repository intelligence and carefull
 - One-time, expiring approvals before repository/filesystem tools execute.
 - Durable SQLite task state and append-only local JSONL audit events.
 - Loopback-only HTTP API and local dashboard for plan review, approvals, execution, and task history.
-- Bounded, read-only AT-SPI accessibility observation when the system dependency is available.
+- Bounded AT-SPI accessibility observation and approval-gated click/press/activate/toggle actions when the system dependency is available.
 - Optional Playwright browser navigation and text observation with explicit confirmation and a domain allowlist.
 - Wayland/X11 session diagnostics and explicit HTTP(S) URL opening.
 
@@ -45,7 +45,7 @@ AT-SPI support requires your distribution's accessibility packages, for example 
 sudo apt install python3-pyatspi at-spi2-core
 \`\`\`
 
-Depending on the Python environment, the system package may need to be made visible to the virtual environment. Desktop observation remains read-only.
+Depending on the Python environment, the system package may need to be made visible to the virtual environment. Accessibility actions are limited to explicitly approved accessible controls; no arbitrary typing or global input injection is provided.
 
 ## Run the local agent
 
@@ -79,7 +79,7 @@ skydive open-url https://example.com --confirm
 
 The model is an untrusted planner, not an authority. It cannot register tools, bypass validation, or execute arbitrary commands. The current planner can propose only read-only repository and filesystem operations. Workspace paths are checked at proposal and execution time; symlink escapes are rejected. Approval tokens are single-use and expire. The API binds to loopback and persists task state locally.
 
-No arbitrary shell execution, file writes/deletes, global keyboard/mouse injection, browser form submission, downloads, purchases, or external messaging are enabled. AT-SPI observation may expose on-screen application metadata and should be used only when you intend that access. Browser navigation is separately allowlisted. This alpha implementation is not yet a fully autonomous computer-use agent or a security-audited release.
+No arbitrary shell execution, file writes/deletes, arbitrary typing, global keyboard/mouse injection, browser form submission, downloads, purchases, or external messaging are enabled. The desktop panel can request a bounded AT-SPI tree and propose a click/press/activate/toggle action on a named accessible control; each action requires separate approval and the target identity is rechecked before execution. AT-SPI observation may expose on-screen application metadata and should be used only when you intend that access. Browser navigation is separately allowlisted. This alpha implementation is not yet a fully autonomous computer-use agent or a security-audited release.
 
 ## Development
 
