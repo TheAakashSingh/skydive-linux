@@ -30,7 +30,8 @@ def build_parser() -> argparse.ArgumentParser:
     server.add_argument("--host",default="127.0.0.1")
     server.add_argument("--port",type=int,default=8765)
     server.add_argument("--audit-log",default="~/.local/state/skydive/audit.jsonl")
-    server.set_defaults(func=lambda a:serve_api(a.host,a.port,a.audit_log))
+    server.add_argument("--workspace",action="append",default=[],help="Allowed workspace root (repeatable)")
+    server.set_defaults(func=lambda a:serve_api(a.host,a.port,a.audit_log,a.workspace))
     return parser
 
 def main() -> None:
