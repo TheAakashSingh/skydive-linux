@@ -17,6 +17,7 @@ An independent, Linux-first toolkit for repository intelligence, local AI and ca
 - Loopback-only local HTTP API for health checks and in-memory task creation/listing/cancellation.
 - Thread-safe task lifecycle state machine with guarded transitions.
 - Append-only JSONL audit events stored with owner-only file permissions.
+- Workspace-scoped `repo.inspect` and `repo.analyze` tools, with one-time approval tokens before execution.
 
 ## Install
 Python 3.10+:
@@ -40,10 +41,10 @@ skydive inspect ~/your-project --out report.json
 skydive analyze ~/your-project --out architecture.json
 skydive open-url https://example.com --confirm
 skydive ask "Summarize the architecture report" --model qwen2.5:3b
-skydive serve --host 127.0.0.1 --port 8765
+skydive serve --host 127.0.0.1 --port 8765 --workspace ~/projects
 ```
 
-The API binds to loopback only. Start it with `skydive serve`; it exposes `GET /health`, `GET /v1/tasks`, `GET /v1/tasks/{id}`, `POST /v1/tasks` (JSON `{"prompt":"..."}`), and `POST /v1/tasks/{id}/cancel`. Task state is currently in memory and resets when the server restarts. The API creates and tracks tasks; it does not yet autonomously plan or execute desktop actions.\n\nOllama must be installed and running locally at `http://127.0.0.1:11434`. Pull a model separately, e.g. `ollama pull qwen2.5:3b`. Skydive does not call a cloud model.
+The API binds to loopback only. Configure one or more allowed repository roots with repeatable `--workspace` flags. It exposes `GET /health`, task endpoints under `/v1/tasks`, and an explicit repository-action approval flow under `/v1/actions`: propose a `repo.inspect` or `repo.analyze` action, approve its preview to receive a one-time token, then execute with that token. Task and approval state are currently in memory and reset when the server restarts. The API does not yet autonomously plan desktop actions.\n\nOllama must be installed and running locally at `http://127.0.0.1:11434`. Pull a model separately, e.g. `ollama pull qwen2.5:3b`. Skydive does not call a cloud model.
 
 ## Safety
 Scanning is read-only. URL opening requires the explicit `--confirm` flag. Ollama is restricted to loopback hosts. No shell command execution, arbitrary keyboard/mouse control, screenshot capture, browser automation, autonomous planning, or action execution is implemented. Treat all analysis as advisory, not a full security audit.
@@ -56,6 +57,7 @@ Scanning is read-only. URL opening requires the explicit `--confirm` flag. Ollam
 - [x] Local Ollama prompt adapter
 - [ ] Full JavaScript/TypeScript AST via Tree-sitter
 - [ ] AT-SPI accessible UI inspection and separately permissioned actions
-- [x] Local loopback task API and guarded task lifecycle foundation\n- [x] Append-only local audit events\n- [ ] Persistent task store and auditable multi-step plans with approval gates
+- [x] Local loopback task API and guarded task lifecycle foundation\n- [x] Append-only local audit events
+- [x] Workspace-scoped read-only repository tools and one-time approval gate\n- [ ] Persistent task store and auditable multi-step plans with approval gates
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [SECURITY.md](SECURITY.md), and [CONTRIBUTING.md](CONTRIBUTING.md). MIT License.
