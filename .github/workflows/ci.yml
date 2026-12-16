@@ -32,3 +32,47 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check . --select F
       - run: pytest -q
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source archive
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://codeload.github.com/TheAakashSingh/skydive-linux/zip/\${GITHUB_SHA}" \
+            --output /tmp/skydive-linux.zip
+          unzip -q /tmp/skydive-linux.zip -d /tmp/skydive-linux
+          shopt -s dotglob
+          source_dir="$(find /tmp/skydive-linux -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          mv "$source_dir"/* "\${GITHUB_WORKSPACE}/"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade build twine
+      - run: python -m build
+      - run: python -m twine check dist/*
+      - name: Verify packaged dashboard assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          wheel = next(Path("dist").glob("*.whl"))
+          with ZipFile(wheel) as archive:
+              names = set(archive.namelist())
+          required = {
+              "skydive_linux/ui/index.html",
+              "skydive_linux/ui/app.js",
+              "skydive_linux/ui/style.css",
+          }
+          missing = required - names
+          if missing:
+              raise SystemExit(f"Wheel is missing UI assets: {sorted(missing)}")
+          print(f"Verified {wheel.name}: dashboard assets included")
+          PY
+      - name: Install wheel and smoke-test CLI
+        run: |
+          python -m venv /tmp/skydive-wheel-test
+          /tmp/skydive-wheel-test/bin/pip install dist/*.whl
+          /tmp/skydive-wheel-test/bin/skydive --version
+          /tmp/skydive-wheel-test/bin/python -c "from importlib.resources import files; assert files('skydive_linux.ui').joinpath('index.html').is_file()"
