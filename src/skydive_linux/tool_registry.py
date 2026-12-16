@@ -76,9 +76,6 @@ class ToolRegistry:
             return scan_repository(path, **arguments)
         return analyze_project(path, **arguments)
 
-            raise ValueError("Tool is no longer registered")
-        return spec.handler(**preview["arguments"])
-
 
 class ApprovalGate:
     """Require an explicit, one-time approval token for every proposed tool call."""
