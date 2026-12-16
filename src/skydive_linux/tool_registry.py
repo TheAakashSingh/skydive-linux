@@ -70,6 +70,13 @@ class ToolRegistry:
         spec = self._tools.get(preview["tool"])
         if spec is None:
             raise ValueError("Tool is no longer registered")
+        arguments = dict(preview["arguments"])
+        path = arguments.pop("path")
+        if preview["tool"] == "repo.inspect":
+            return scan_repository(path, **arguments)
+        return analyze_project(path, **arguments)
+
+            raise ValueError("Tool is no longer registered")
         return spec.handler(**preview["arguments"])
 
 
