@@ -7,7 +7,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from .audit import AuditLog
-from .runtime import TaskManager
+from .runtime import InvalidTransition, TaskManager, TaskState
 
 
 class AgentHTTPServer(ThreadingHTTPServer):
@@ -75,8 +75,7 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
                 return
             if path.startswith("/v1/tasks/") and path.endswith("/cancel"):
                 task_id = path.split("/")[-2]
-                task = self.server.tasks.transition(task_id, __import__(
-                    "skydive_linux.runtime", fromlist=["TaskState"]).TaskState.CANCELLED)
+                task = self.server.tasks.transition(task_id, TaskState.CANCELLED)
                 self.server.audit.record("task.cancelled", task_id=task.id)
                 self._json(200, {"task": task.to_dict()})
                 return
@@ -85,12 +84,10 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
             self._json(404, {"error": "task_not_found"})
         except (ValueError, TypeError) as exc:
             self._json(400, {"error": str(exc)})
-        except Exception as exc:
-            from .runtime import InvalidTransition
-            if isinstance(exc, InvalidTransition):
-                self._json(409, {"error": str(exc)})
-            else:
-                self._json(500, {"error": "internal_error"})
+        except InvalidTransition as exc:
+            self._json(409, {"error": str(exc)})
+        except Exception:
+            self._json(500, {"error": "internal_error"})
 
     def log_message(self, format: str, *args: Any) -> None:
         return
