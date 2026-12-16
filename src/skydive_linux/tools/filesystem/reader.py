@@ -11,7 +11,7 @@ SENSITIVE_SUFFIXES={".pem",".key",".p12",".pfx",".kdbx"}
 def _sensitive(path:Path)->bool:
     for part in path.parts:
         low=part.lower()
-        if low in SENSITIVE_NAMES or low in {".env",".env.local",".env.production",".env.development"}:
+        if low in SENSITIVE_NAMES or (low.startswith(".env") and low != ".env.example"):
             return True
         if Path(low).suffix in SENSITIVE_SUFFIXES:
             return True
