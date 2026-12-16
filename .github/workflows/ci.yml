@@ -40,12 +40,12 @@ jobs:
       - name: Download source archive
         run: |
           curl --fail --location --silent --show-error \
-            "https://codeload.github.com/TheAakashSingh/skydive-linux/zip/\${GITHUB_SHA}" \
+            "https://codeload.github.com/TheAakashSingh/skydive-linux/zip/${GITHUB_SHA}" \
             --output /tmp/skydive-linux.zip
           unzip -q /tmp/skydive-linux.zip -d /tmp/skydive-linux
           shopt -s dotglob
           source_dir="$(find /tmp/skydive-linux -mindepth 1 -maxdepth 1 -type d -print -quit)"
-          mv "$source_dir"/* "\${GITHUB_WORKSPACE}/"
+          mv "$source_dir"/* "${GITHUB_WORKSPACE}/"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
