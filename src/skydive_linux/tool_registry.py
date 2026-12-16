@@ -9,7 +9,7 @@ from uuid import uuid4
 from .intelligence import analyze_project
 from .repo_scan import scan_repository
 from .tools.filesystem.reader import WorkspaceReader
-from .desktop_runtime.accessibility import observe_accessibility,perform_accessible_action
+from .desktop_runtime.accessibility import inspect_accessible_node,observe_accessibility,perform_accessible_action
 
 @dataclass(frozen=True)
 class ToolSpec:
@@ -48,13 +48,18 @@ class ToolRegistry:
             if not isinstance(nodes,int) or isinstance(nodes,bool) or not 1<=nodes<=2000:raise ValueError("max_nodes must be between 1 and 2000")
             normalized={"max_depth":depth,"max_nodes":nodes};risk="sensitive_observation"
         elif name=="desktop.action":
-            if set(arguments)!={"node_path","action_name"}:raise ValueError("desktop.action requires node_path and action_name only")
+            if set(arguments)!={"node_path","action_name"}:raise PermissionError("desktop.action requires node_path and action_name only")
             node_path=arguments["node_path"];action=arguments["action_name"]
             if not isinstance(node_path,list) or not 1<=len(node_path)<=12 or any(not isinstance(i,int) or isinstance(i,bool) or not 0<=i<=1000 for i in node_path):
                 raise ValueError("node_path must be a list of 1-12 child indexes")
             if not isinstance(action,str) or action.casefold() not in {"click","press","activate","toggle"}:
                 raise PermissionError("Only click, press, activate, and toggle actions are supported")
-            normalized={"node_path":list(node_path),"action_name":action.casefold()};risk="external_side_effect"
+            target=inspect_accessible_node(node_path)
+            if action.casefold() not in target["actions"]:
+                raise PermissionError("The requested action is not available on the selected desktop node")
+            normalized={"node_path":list(node_path),"action_name":action.casefold(),
+                        "expected_role":target["role"],"expected_name":target["name"]}
+            risk="external_side_effect"
         else:
             allowed={"repo.inspect":{"path","max_file_bytes"},"repo.analyze":{"path","max_files"},
                      "fs.list":{"path","relative_path","limit"},"fs.read":{"path","relative_path"},

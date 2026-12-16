@@ -64,7 +64,7 @@ def main()->None:
             if getattr(args,"out",None):
                 args.out.expanduser().write_text(rendered,encoding="utf-8");print(f"Report written to {args.out}")
             else:sys.stdout.write(rendered)
-    except (OSError,ValueError,PermissionError,OllamaError) as exc:
+    except (OSError,ValueError,PermissionError,RuntimeError) as exc:
         print(f"error: {exc}",file=sys.stderr);raise SystemExit(2) from exc
 
 if __name__=="__main__":main()

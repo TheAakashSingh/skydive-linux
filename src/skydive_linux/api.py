@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import urlparse
 from .agent.service import AgentService
 from .audit import AuditLog
-from .desktop_runtime.accessibility import observe_accessibility
+from .desktop_runtime.accessibility import DesktopBackendUnavailable,observe_accessibility
 from .runtime import InvalidTransition,TaskManager,TaskState
 from .storage.sqlite import SQLiteTaskStore
 from .tool_registry import ApprovalGate,InvalidApprovalToken,ToolRegistry
@@ -174,6 +174,7 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
                 self._json(200,{"action_id":action_id,"result":result});return
             self._json(404,{"error":"not_found"})
         except KeyError:self._json(404,{"error":"resource_not_found"})
+        except DesktopBackendUnavailable as exc:self._json(503,{"error":str(exc)})
         except PermissionError as exc:self._json(403,{"error":str(exc)})
         except InvalidTransition as exc:self._json(409,{"error":str(exc)})
         except (ValueError,TypeError) as exc:self._json(400,{"error":str(exc)})

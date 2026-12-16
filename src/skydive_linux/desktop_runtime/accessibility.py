@@ -83,7 +83,15 @@ def observe_accessibility(*,max_depth:int=6,max_nodes:int=300,max_text_chars:int
     return {"backend":"at-spi","nodes_observed":visited,"truncated":visited>=max_nodes,
             "roots":roots,"privacy":"Accessible names and roles only; password/secure names are redacted and text values are never collected."}
 
-def perform_accessible_action(node_path:list[int],action_name:str)->dict[str,Any]:
+def inspect_accessible_node(node_path:list[int])->dict[str,Any]:
+    """Resolve a node and return a minimal identity for approval-time binding."""
+    pyatspi=_load_pyatspi();node=_node_at_path(pyatspi.Registry.getDesktop(0),node_path)
+    role=_role(node);name=_name(node)
+    if "password" in role.casefold() or "secure" in role.casefold():
+        raise PermissionError("Password or secure controls cannot be targeted")
+    return {"role":role[:100],"name":name[:200],"actions":[a for a in _actions(node) if a in SAFE_ACTIONS]}
+
+def perform_accessible_action(node_path:list[int],action_name:str,expected_role:str,expected_name:str)->dict[str,Any]:
     """Invoke one allowlisted AT-SPI action on the exact user-approved node."""
     if not isinstance(action_name,str) or action_name.casefold() not in SAFE_ACTIONS:
         raise PermissionError("Only click, press, activate, and toggle actions are supported")
@@ -91,6 +99,8 @@ def perform_accessible_action(node_path:list[int],action_name:str)->dict[str,Any
     node=_node_at_path(desktop,node_path);role=_role(node);name=_name(node)
     if "password" in role.casefold() or "secure" in role.casefold():
         raise PermissionError("Actions on password or secure controls are blocked")
+    if role[:100] != expected_role or name[:200] != expected_name:
+        raise PermissionError("The desktop target changed after preview; observe and propose the action again")
     try:interface=node.queryAction();count=int(interface.nActions)
     except Exception as exc:raise ValueError("Accessible node does not expose actions") from exc
     for index in range(min(count,20)):
