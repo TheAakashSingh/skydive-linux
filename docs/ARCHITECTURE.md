@@ -1,18 +1,16 @@
 # Architecture
 
-Skydive Linux is an independent project. It is not affiliated with, endorsed by, or an official port of OpenAI or any other vendor's proprietary software.
+Skydive Linux is an independent project, not affiliated with or endorsed by OpenAI.
 
-## V1 components
+## Components
+- CLI: command parsing and JSON reports.
+- Repository scanner: read-only file inventory, hashes and heuristic credential-risk matching.
+- Intelligence engine: Python AST symbols/imports and heuristic JS/TS import references.
+- Desktop adapter: session diagnostics and explicitly confirmed HTTP(S) URL opening.
+- Ollama adapter: standard-library HTTP client restricted to loopback addresses; no cloud fallback.
 
-- **CLI**: argument parsing and JSON output.
-- **Repository scanner**: read-only file inventory, SHA-256 fingerprints and heuristic secret-risk pattern detection. It does not print matched credential values.
-- **Desktop diagnostics**: reads Linux session environment hints for Wayland/X11. It does not capture the screen or send input events.
-- **Policy**: default-deny capability model for future interactive features.
+## Safety boundaries
+No arbitrary shell execution, file writes in scanned repositories, mouse/keyboard injection, screenshots or autonomous background actions are implemented. URL opening is an explicit user-requested side effect and requires --confirm. Ollama calls only local services.
 
-## Trust boundaries
-
-V1 does not execute shell commands, modify scanned files, install packages, or control desktop applications. Treat scan results as advisory, not as a complete security assessment.
-
-## Planned, not yet implemented
-
-Possible future adapters include AT-SPI/DBus for accessible desktop interaction, Playwright for browser automation, and optional local model integrations. Each capability must be opt-in, auditable, least-privilege, and protected by user confirmation for consequential actions.
+## Future architecture
+A future AT-SPI/DBus adapter should separate observation from action. Each action should have a typed schema, a preview, an allowlist, explicit confirmation, timeout, audit record and cancellation path. Never expose arbitrary shell execution as a model tool.
