@@ -8,7 +8,7 @@ from .desktop_runtime.accessibility import observe_accessibility
 from .browser.controller import BrowserController,BrowserPolicy
 from .repo_scan import scan_repository
 from .intelligence import analyze_project
-from .ollama import generate,OllamaError
+from .ollama import generate
 from .api import serve as serve_api
 
 def _observe_desktop(args):
