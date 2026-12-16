@@ -1,4 +1,4 @@
-"""Loopback-only HTTP API for health checks and task lifecycle operations."""
+"""Loopback-only HTTP API for tasks and explicitly approved repository actions."""
 from __future__ import annotations
 
 import json
@@ -8,15 +8,18 @@ from urllib.parse import urlparse
 
 from .audit import AuditLog
 from .runtime import InvalidTransition, TaskManager, TaskState
+from .tool_registry import ApprovalGate, ToolRegistry
 
 
 class AgentHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address: tuple[str, int], tasks: TaskManager, audit: AuditLog):
+    def __init__(self, address: tuple[str, int], tasks: TaskManager, audit: AuditLog,
+                 approvals: ApprovalGate | None = None):
         self.tasks = tasks
         self.audit = audit
+        self.approvals = approvals or ApprovalGate(ToolRegistry())
         super().__init__(address, AgentRequestHandler)
 
 
@@ -79,9 +82,28 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
                 self.server.audit.record("task.cancelled", task_id=task.id)
                 self._json(200, {"task": task.to_dict()})
                 return
+            if path == "/v1/actions":
+                preview = self.server.approvals.propose(payload.get("tool"), payload.get("arguments", {}))
+                self.server.audit.record("action.proposed", details={"action_id": preview["id"], "tool": preview["tool"]})
+                self._json(201, {"action": preview})
+                return
+            if path.startswith("/v1/actions/") and path.endswith("/approve"):
+                action_id = path.split("/")[-2]
+                token = self.server.approvals.approve(action_id)
+                self.server.audit.record("action.approved", details={"action_id": action_id})
+                self._json(200, {"action_id": action_id, "approval_token": token})
+                return
+            if path.startswith("/v1/actions/") and path.endswith("/execute"):
+                action_id = path.split("/")[-2]
+                result = self.server.approvals.execute(action_id, payload.get("approval_token"))
+                self.server.audit.record("action.executed", outcome="success", details={"action_id": action_id})
+                self._json(200, {"action_id": action_id, "result": result})
+                return
             self._json(404, {"error": "not_found"})
         except KeyError:
-            self._json(404, {"error": "task_not_found"})
+            self._json(404, {"error": "resource_not_found"})
+        except PermissionError as exc:
+            self._json(403, {"error": str(exc)})
         except (ValueError, TypeError) as exc:
             self._json(400, {"error": str(exc)})
         except InvalidTransition as exc:
@@ -94,13 +116,15 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
 
 
 def serve(host: str = "127.0.0.1", port: int = 8765,
-          audit_path: str = "~/.local/state/skydive/audit.jsonl") -> None:
+          audit_path: str = "~/.local/state/skydive/audit.jsonl",
+          workspace_roots: list[str] | None = None) -> None:
     """Start the local API. Non-loopback binds are deliberately rejected."""
     if host not in {"127.0.0.1", "::1", "localhost"}:
         raise ValueError("The agent API may only bind to loopback addresses")
     tasks = TaskManager()
     audit = AuditLog(audit_path)
-    server = AgentHTTPServer((host, port), tasks, audit)
+    approvals = ApprovalGate(ToolRegistry(workspace_roots))
+    server = AgentHTTPServer((host, port), tasks, audit, approvals)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
