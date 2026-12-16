@@ -1,6 +1,6 @@
 import pytest
 from skydive_linux.desktop_runtime.accessibility import (
-    DesktopBackendUnavailable, observe_accessibility,
+    observe_accessibility,
 )
 
 def test_accessibility_bounds_are_validated():
