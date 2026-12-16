@@ -5,4 +5,9 @@
 <form id="task-form"><label for="prompt">Task description</label><textarea id="prompt" rows="4" maxlength="8000" placeholder="Analyze the architecture of ~/projects/my-app..." required></textarea><div class="form-footer"><span id="connection">Checking local agent…</span><button id="plan-button" type="submit">Prepare plan →</button></div></form></section>
 <section id="result-section" class="panel hidden" aria-live="polite"><div class="section-head"><div><p class="eyebrow">PROPOSED WORKFLOW</p><h2 id="plan-title">Plan</h2></div><span class="approval-pill">Approval required</span></div><div id="steps"></div></section>
 <section class="panel"><div class="section-head"><div><p class="eyebrow">LOCAL HISTORY</p><h2>Recent tasks</h2></div><button id="refresh" class="secondary" type="button">Refresh</button></div><div id="tasks" class="task-list"><p class="muted">Loading tasks…</p></div></section>
+<section class="panel">
+  <div class="section-head"><div><p class="eyebrow">LINUX DESKTOP</p><h2>Accessible interface</h2></div><button id="observe-desktop" class="secondary" type="button">Observe desktop</button></div>
+  <p class="muted">Reads accessible roles and names only. Choose a listed action to prepare an approval request; execution remains a separate step.</p>
+  <div id="desktop-tree" class="desktop-tree"><p class="muted">Desktop observation has not been requested.</p></div>
+</section>
 <footer>Independent open-source project. Model output is untrusted; actions are separately validated and approved.</footer></main></body></html>

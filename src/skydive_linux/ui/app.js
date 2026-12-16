@@ -9,3 +9,24 @@ execute.addEventListener("click",async()=>{if(!token)return;execute.disabled=tru
 controls.append(approve,execute);card.append(status,controls);stepsNode.append(card);});resultSection.scrollIntoView({behavior:"smooth",block:"start"});}
 form.addEventListener("submit",async(event)=>{event.preventDefault();const prompt=promptBox.value.trim();if(!prompt)return;planButton.disabled=true;planButton.textContent="Planning locally…";try{const data=await api("/v1/agent/plan",{prompt});renderPlan(data);await refreshTasks();}catch(error){resultSection.classList.remove("hidden");stepsNode.replaceChildren(el("p","error",error.message));document.querySelector("#plan-title").textContent="Could not prepare plan";}finally{planButton.disabled=false;planButton.textContent="Prepare plan →";}});
 document.querySelector("#refresh").addEventListener("click",refreshTasks);api("/health").then(()=>{connection.textContent="Agent connected · loopback";}).catch(()=>{connection.textContent="Local agent unavailable";});refreshTasks();
+function prepareDesktopAction(node,actionName){
+  api("/v1/actions",{tool:"desktop.action",arguments:{node_path:node.path,action_name:actionName}}).then(({action})=>{
+    const card=el("article","action-card"),title=el("strong","",action.tool+" · "+action.arguments.action_name),detail=el("p","muted",action.description),status=el("p","action-status","Not approved · action has not run"),controls=el("div","action-controls"),approve=el("button","secondary","Approve action"),execute=el("button","","Execute action");
+    execute.disabled=true;let token=null;card.append(title,detail,status,controls);controls.append(approve,execute);document.querySelector("#desktop-tree").prepend(card);
+    approve.addEventListener("click",async()=>{approve.disabled=true;try{const result=await api("/v1/actions/"+encodeURIComponent(action.id)+"/approve",{});token=result.approval_token;status.textContent="Approved. Execution is waiting for your separate confirmation.";execute.disabled=false;}catch(error){status.textContent=error.message;approve.disabled=false;}});
+    execute.addEventListener("click",async()=>{if(!token)return;execute.disabled=true;try{const result=await api("/v1/actions/"+encodeURIComponent(action.id)+"/execute",{approval_token:token});token=null;status.textContent="Action executed.";const output=el("pre","result-output");output.textContent=JSON.stringify(result.result,null,2);card.append(output);}catch(error){status.textContent=error.message;token=null;}});
+  }).catch(error=>{document.querySelector("#desktop-tree").prepend(el("p","error",error.message));});
+}
+function renderDesktopNode(item,parent){
+  const wrap=el("div","desktop-node"),line=el("div","desktop-node-line");
+  line.append(el("span","desktop-role",item.role),el("span","desktop-name",item.name||"(unnamed)"));wrap.append(line);
+  if(item.actions&&item.actions.length){const actions=el("div","desktop-actions");item.actions.forEach(action=>{const button=el("button","tiny-action","Prepare "+action);button.addEventListener("click",()=>prepareDesktopAction(item,action));actions.append(button);});wrap.append(actions);}
+  if(item.children&&item.children.length){const children=el("div","desktop-children");item.children.forEach(child=>renderDesktopNode(child,children));wrap.append(children);}
+  parent.append(wrap);
+}
+document.querySelector("#observe-desktop").addEventListener("click",async()=>{
+  const button=document.querySelector("#observe-desktop"),target=document.querySelector("#desktop-tree");button.disabled=true;button.textContent="Observing…";
+  try{const data=await api("/v1/desktop/observe",{confirm:true});target.replaceChildren();const note=el("p","muted",data.observation.privacy+" Nodes: "+data.observation.nodes_observed);target.append(note);data.observation.roots.forEach(item=>renderDesktopNode(item,target));}
+  catch(error){target.replaceChildren(el("p","error",error.message));}
+  finally{button.disabled=false;button.textContent="Observe desktop";}
+});

@@ -8,6 +8,7 @@ from typing import Any
 from urllib.parse import urlparse
 from .agent.service import AgentService
 from .audit import AuditLog
+from .desktop_runtime.accessibility import observe_accessibility
 from .runtime import InvalidTransition,TaskManager,TaskState
 from .storage.sqlite import SQLiteTaskStore
 from .tool_registry import ApprovalGate,InvalidApprovalToken,ToolRegistry
@@ -126,6 +127,15 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
         path=urlparse(self.path).path
         try:
             payload=self._body()
+            if path=="/v1/desktop/observe":
+                if payload.get("confirm") is not True:
+                    raise PermissionError("Desktop observation requires explicit confirmation")
+                observation=observe_accessibility(
+                    max_depth=payload.get("max_depth",6),
+                    max_nodes=payload.get("max_nodes",300),
+                )
+                self.server.audit.record("desktop.observed",details={"nodes_observed":observation["nodes_observed"]})
+                self._json(200,{"observation":observation});return
             if path=="/v1/tasks":
                 task=self.server.tasks.create(payload.get("prompt"))
                 self.server.audit.record("task.created",task_id=task.id)
