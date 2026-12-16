@@ -7,6 +7,7 @@ from .desktop import desktop_info,open_url
 from .repo_scan import scan_repository
 from .intelligence import analyze_project
 from .ollama import generate,OllamaError
+from .api import serve as serve_api
 
 def build_parser() -> argparse.ArgumentParser:
     parser=argparse.ArgumentParser(prog="skydive",description="Read-only Linux and repository inspection toolkit")
@@ -25,6 +26,11 @@ def build_parser() -> argparse.ArgumentParser:
     ask=sub.add_parser("ask",help="Ask a local Ollama model (localhost only; no cloud fallback)")
     ask.add_argument("prompt"); ask.add_argument("--model",default="qwen2.5:3b"); ask.add_argument("--host",default="http://127.0.0.1:11434")
     ask.set_defaults(func=lambda a:{"model":a.model,"response":generate(a.prompt,a.model,a.host)})
+    server=sub.add_parser("serve",help="Start the loopback-only local agent API")
+    server.add_argument("--host",default="127.0.0.1")
+    server.add_argument("--port",type=int,default=8765)
+    server.add_argument("--audit-log",default="~/.local/state/skydive/audit.jsonl")
+    server.set_defaults(func=lambda a:serve_api(a.host,a.port,a.audit_log))
     return parser
 
 def main() -> None:
