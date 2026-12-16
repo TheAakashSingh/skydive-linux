@@ -1,13 +1,11 @@
-"""In-memory task lifecycle primitives for the local agent runtime."""
+"""In-memory task lifecycle primitives with optional durable storage."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from enum import Enum
 from threading import RLock
 from uuid import uuid4
-from typing import Any
-
+from typing import Any, Protocol
 
 class TaskState(str, Enum):
     QUEUED = "queued"
@@ -20,7 +18,6 @@ class TaskState(str, Enum):
     COMPLETED = "completed"
     CANCELLED = "cancelled"
     FAILED = "failed"
-
 
 _TRANSITIONS = {
     TaskState.QUEUED: {TaskState.OBSERVING, TaskState.CANCELLED, TaskState.FAILED},
@@ -35,6 +32,9 @@ _TRANSITIONS = {
     TaskState.FAILED: set(),
 }
 
+class TaskStore(Protocol):
+    def load_tasks(self) -> list["Task"]: ...
+    def save_task(self, task: "Task") -> None: ...
 
 @dataclass
 class Task:
@@ -51,17 +51,24 @@ class Task:
         result["state"] = self.state.value
         return result
 
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> "Task":
+        return cls(id=value["id"], prompt=value["prompt"], state=TaskState(value["state"]),
+                   created_at=value["created_at"], updated_at=value["updated_at"],
+                   plan=value.get("plan", []), error=value.get("error"))
 
 class InvalidTransition(ValueError):
     """Raised when a task attempts an illegal state transition."""
 
-
 class TaskManager:
-    """Thread-safe task registry. Persistence is intentionally not implied."""
+    """Thread-safe task registry; persistence is opt-in and injected."""
 
-    def __init__(self):
+    def __init__(self, store: TaskStore | None = None):
         self._tasks: dict[str, Task] = {}
         self._lock = RLock()
+        self._store = store
+        if store is not None:
+            self._tasks = {task.id: task for task in store.load_tasks()}
 
     def create(self, prompt: str) -> Task:
         if not isinstance(prompt, str) or not prompt.strip():
@@ -70,6 +77,8 @@ class TaskManager:
             raise ValueError("Task prompt exceeds 20000 characters")
         task = Task(id=str(uuid4()), prompt=prompt.strip())
         with self._lock:
+            if self._store is not None:
+                self._store.save_task(task)
             self._tasks[task.id] = task
         return task
 
@@ -90,10 +99,17 @@ class TaskManager:
                 raise KeyError(task_id)
             if target not in _TRANSITIONS[task.state]:
                 raise InvalidTransition(f"Cannot transition task from {task.state.value} to {target.value}")
+            old = (task.state, task.updated_at, task.plan, task.error)
             task.state = target
             task.updated_at = datetime.now(timezone.utc).isoformat()
             if plan is not None:
                 task.plan = plan
             if error is not None:
                 task.error = error
+            try:
+                if self._store is not None:
+                    self._store.save_task(task)
+            except Exception:
+                task.state, task.updated_at, task.plan, task.error = old
+                raise
             return task

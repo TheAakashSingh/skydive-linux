@@ -1,1 +1,1 @@
-"""Persistence adapters and repository implementations."""
+"""Local persistence adapters."""

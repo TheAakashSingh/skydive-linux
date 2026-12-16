@@ -1,1 +1,1 @@
-"""Agent lifecycle and task execution subsystem."""
+"""Agent services and task lifecycle."""

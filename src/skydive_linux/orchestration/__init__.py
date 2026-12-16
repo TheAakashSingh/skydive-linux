@@ -1,1 +1,1 @@
-"""Deterministic planning, policy checks, and execution orchestration."""
+"""Deterministic orchestration and strict plan contracts."""

@@ -1,1 +1,1 @@
-"""Shared domain types, events, interfaces, and lifecycle primitives."""
+"""Shared domain contracts."""
