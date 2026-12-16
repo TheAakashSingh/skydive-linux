@@ -87,6 +87,9 @@ class ToolRegistry:
         if name=="fs.search": return reader.search_text(relative_path=relative,**args)
         raise ValueError("Tool handler is not implemented")
 
+class InvalidApprovalToken(PermissionError):
+    """Raised when an approval token is missing, invalid, or expired."""
+
 class ApprovalGate:
     """Require explicit, expiring, one-time approval for every proposed tool call."""
     def __init__(self,registry:ToolRegistry,*,token_ttl_seconds:int=300):
@@ -111,8 +114,8 @@ class ApprovalGate:
             if item is None: raise KeyError(action_id)
             if item[2] is not None and time.monotonic()>item[2]:
                 del self._pending[action_id]
-                raise PermissionError("Approval token has expired; propose the action again")
-            if not item[1] or not isinstance(token,str) or not hmac.compare_digest(item[1],token): raise PermissionError("A valid approval token is required")
+                raise InvalidApprovalToken("Approval token has expired; propose the action again")
+            if not item[1] or not isinstance(token,str) or not hmac.compare_digest(item[1],token): raise InvalidApprovalToken("A valid approval token is required")
             preview=copy.deepcopy(item[0]); del self._pending[action_id]
             if on_authorized is not None:
                 on_authorized()

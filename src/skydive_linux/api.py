@@ -10,7 +10,7 @@ from .agent.service import AgentService
 from .audit import AuditLog
 from .runtime import InvalidTransition,TaskManager,TaskState
 from .storage.sqlite import SQLiteTaskStore
-from .tool_registry import ApprovalGate,ToolRegistry
+from .tool_registry import ApprovalGate,InvalidApprovalToken,ToolRegistry
 
 _STATIC_TYPES={"index.html":"text/html; charset=utf-8","app.js":"text/javascript; charset=utf-8","style.css":"text/css; charset=utf-8"}
 
@@ -104,7 +104,7 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
                     on_authorized=(lambda:self.server.tasks.transition(task_id,TaskState.EXECUTING))
                     if task.state is TaskState.APPROVED else None,
                 )
-            except PermissionError:
+            except InvalidApprovalToken:
                 # Invalid/expired tokens do not fail the task; the user can re-approve.
                 raise
             except Exception as exc:
@@ -112,8 +112,6 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
                 if current and current.state is TaskState.EXECUTING:
                     self.server.tasks.transition(task_id,TaskState.FAILED,error=str(exc)[:500])
                 raise
-        except Exception as exc:
-            raise
         with self.server.workflow_lock:
             workflow=self.server.task_workflows[task_id]
             workflow["executed"].add(action_id)
