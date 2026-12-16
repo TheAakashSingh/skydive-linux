@@ -105,7 +105,7 @@ class ApprovalGate:
             token=secrets.token_urlsafe(32)
             self._pending[action_id]=(item[0],token,time.monotonic()+self.token_ttl_seconds)
             return token
-    def execute(self,action_id:str,token:str)->dict[str,Any]:
+    def execute(self,action_id:str,token:str,*,on_authorized:Callable[[],None]|None=None)->dict[str,Any]:
         with self._lock:
             item=self._pending.get(action_id)
             if item is None: raise KeyError(action_id)
@@ -114,4 +114,6 @@ class ApprovalGate:
                 raise PermissionError("Approval token has expired; propose the action again")
             if not item[1] or not isinstance(token,str) or not hmac.compare_digest(item[1],token): raise PermissionError("A valid approval token is required")
             preview=copy.deepcopy(item[0]); del self._pending[action_id]
+            if on_authorized is not None:
+                on_authorized()
         return self.registry.execute(preview)

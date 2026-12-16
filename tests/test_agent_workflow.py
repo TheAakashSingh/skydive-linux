@@ -5,9 +5,9 @@ from skydive_linux.runtime import TaskManager,TaskState
 from skydive_linux.tool_registry import ApprovalGate,ToolRegistry
 
 class FakePlanner:
-    def __init__(self,gate): self.gate=gate
+    def __init__(self,gate,root): self.gate,self.root=gate,root
     def plan(self,prompt):
-        action=self.gate.propose("repo.inspect",{"path":str(ROOT)})
+        action=self.gate.propose("repo.inspect",{"path":str(self.root)})
         return {"summary":"Inspect the allowed workspace","steps":[action],"approval_required":True}
 
 def post(base,path,payload):
@@ -15,11 +15,9 @@ def post(base,path,payload):
     return urllib.request.urlopen(request)
 
 def test_planned_task_requires_approval_then_completes(tmp_path,monkeypatch):
-    global ROOT
-    ROOT=tmp_path
     (tmp_path/"README.md").write_text("hello",encoding="utf-8")
     gate=ApprovalGate(ToolRegistry([tmp_path]))
-    server=AgentHTTPServer(("127.0.0.1",0),TaskManager(),AuditLog(tmp_path/"audit.jsonl"),gate,FakePlanner(gate))
+    server=AgentHTTPServer(("127.0.0.1",0),TaskManager(),AuditLog(tmp_path/"audit.jsonl"),gate,FakePlanner(gate,tmp_path))
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     base="http://127.0.0.1:"+str(server.server_port)
     try:
@@ -27,10 +25,12 @@ def test_planned_task_requires_approval_then_completes(tmp_path,monkeypatch):
             result=json.loads(response.read())
         task_id=result["task"]["id"];action_id=result["plan"]["steps"][0]["id"]
         assert result["task"]["state"]=="awaiting_approval"
-        with post(base,"/v1/actions/"+action_id+"/execute",{"approval_token":"no"}) as response:
-            raise AssertionError("unapproved action must not execute")
-    except urllib.error.HTTPError as exc:
-        assert exc.code==403
+        try:
+            with post(base,"/v1/actions/"+action_id+"/execute",{"approval_token":"no"}) as response:
+                raise AssertionError("unapproved action must not execute")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==403
+        assert server.tasks.get(task_id).state is TaskState.AWAITING_APPROVAL
     try:
         with post(base,"/v1/actions/"+action_id+"/approve",{}) as response:
             token=json.loads(response.read())["approval_token"]

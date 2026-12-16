@@ -96,15 +96,23 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
             task=self.server.tasks.get(task_id)
             if workflow is None or task is None:raise KeyError(action_id)
             if action_id not in workflow["approved"]:raise PermissionError("Approve every plan step before execution")
-            if task.state is TaskState.APPROVED:self.server.tasks.transition(task_id,TaskState.EXECUTING)
-            elif task.state is not TaskState.EXECUTING:raise PermissionError("Task is not in an executable state")
-        try:
-            result=self.server.approvals.execute(action_id,token)
-        except Exception as exc:
-            with self.server.workflow_lock:
-                task=self.server.tasks.get(task_id)
-                if task and task.state is TaskState.EXECUTING:
+            if task.state not in {TaskState.APPROVED,TaskState.EXECUTING}:
+                raise PermissionError("Task is not in an executable state")
+            try:
+                result=self.server.approvals.execute(
+                    action_id,token,
+                    on_authorized=(lambda:self.server.tasks.transition(task_id,TaskState.EXECUTING))
+                    if task.state is TaskState.APPROVED else None,
+                )
+            except PermissionError:
+                # Invalid/expired tokens do not fail the task; the user can re-approve.
+                raise
+            except Exception as exc:
+                current=self.server.tasks.get(task_id)
+                if current and current.state is TaskState.EXECUTING:
                     self.server.tasks.transition(task_id,TaskState.FAILED,error=str(exc)[:500])
+                raise
+        except Exception as exc:
             raise
         with self.server.workflow_lock:
             workflow=self.server.task_workflows[task_id]
@@ -170,6 +178,9 @@ def serve(host:str="127.0.0.1",port:int=8765,audit_path:str="~/.local/state/skyd
     """Start the loopback-only local API and approval dashboard."""
     if host not in {"127.0.0.1","::1","localhost"}:raise ValueError("The agent API may only bind to loopback addresses")
     store=SQLiteTaskStore(task_db);tasks=TaskManager(store);audit=AuditLog(audit_path)
+    for stale in tasks.list():
+        if stale.state not in {TaskState.COMPLETED,TaskState.CANCELLED,TaskState.FAILED}:
+            tasks.transition(stale.id,TaskState.FAILED,error="Server restarted; in-memory approval state expired. Create a new plan.")
     registry=ToolRegistry(workspace_roots);approvals=ApprovalGate(registry)
     agent_service=AgentService(approvals,model=model,ollama_url=ollama_url)
     server=AgentHTTPServer((host,port),tasks,audit,approvals,agent_service)
