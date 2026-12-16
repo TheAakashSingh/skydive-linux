@@ -42,3 +42,27 @@ skydive serve --host 127.0.0.1 --port 8765 --workspace ~/projects
 Open http://127.0.0.1:8765. Add only workspace directories that Skydive
 should be allowed to inspect. Task state and audit history are stored under
 ~/.local/state/skydive/ by default.
+
+
+## Configuration
+
+Copy the example configuration:
+
+\`\`\`bash
+mkdir -p ~/.config/skydive
+cp config/skydive.example.toml ~/.config/skydive/config.toml
+\`\`\`
+
+Edit workspaces.allowed_roots to include only the project directories Skydive
+may inspect. Then run:
+
+\`\`\`bash
+skydive serve --config ~/.config/skydive/config.toml
+\`\`\`
+
+Environment overrides:
+- SKYDIVE_API_HOST and SKYDIVE_API_PORT (loopback host only).
+- SKYDIVE_MODEL and SKYDIVE_OLLAMA_URL.
+- SKYDIVE_WORKSPACES (path-separated workspace roots).
+
+The default-deny policy and mandatory action approvals cannot be disabled.
