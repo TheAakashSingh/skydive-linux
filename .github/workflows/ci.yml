@@ -14,17 +14,17 @@ jobs:
       matrix:
         python-version: ["3.10","3.11","3.12","3.13"]
     steps:
-      # This repository currently uses Git's SHA-256 object format.
-      # Download the public source archive instead of using git checkout,
-      # because the hosted checkout action's Git client may be SHA-1-only.
+      # Git SHA-256 object format is not supported by the hosted checkout action's Git client.
+      # Fetch the exact triggering commit archive, not a mutable/cached branch archive.
       - name: Download source archive
         run: |
           curl --fail --location --silent --show-error \
-            https://codeload.github.com/TheAakashSingh/skydive-linux/zip/refs/heads/main \
+            "https://codeload.github.com/TheAakashSingh/skydive-linux/zip/${GITHUB_SHA}" \
             --output /tmp/skydive-linux.zip
           unzip -q /tmp/skydive-linux.zip -d /tmp/skydive-linux
           shopt -s dotglob
-          mv /tmp/skydive-linux/skydive-linux-main/* "$GITHUB_WORKSPACE/"
+          source_dir="$(find /tmp/skydive-linux -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          mv "$source_dir"/* "$GITHUB_WORKSPACE/"
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
