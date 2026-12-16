@@ -1,0 +1,2 @@
+# Desktop runtime
+Linux desktop observation and interaction boundary. Keep Wayland and X11 backends separate. Planned: session detection, XDG Desktop Portal capture/RemoteDesktop, AT-SPI accessibility, window/focus inspection, and separately permissioned X11 support. No unrestricted input injection.

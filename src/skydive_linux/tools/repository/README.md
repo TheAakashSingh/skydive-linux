@@ -1,0 +1,2 @@
+# Repository tools
+Repository scanning, language-aware symbols, import/dependency graph, search, architecture summaries, change impact, and test discovery. Read-only operations remain workspace-scoped and bounded.

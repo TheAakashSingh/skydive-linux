@@ -1,0 +1,2 @@
+# Agent
+Owns task intake, context assembly, planning, approval handoff, execution coordination, cancellation, and verification. Planned modules: loop, context, planner, executor, verifier. Existing runtime remains in the legacy module until a tested migration.

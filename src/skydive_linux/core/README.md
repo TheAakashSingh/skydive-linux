@@ -1,0 +1,2 @@
+# Core
+Framework-independent contracts: task/action identifiers, events, state transitions, cancellation signals, typed errors, clocks, and interfaces. Keep this layer free of desktop, browser, model-provider, and HTTP dependencies.

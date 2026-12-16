@@ -1,0 +1,20 @@
+# Example only. Copy to the user's config directory and edit locally.
+[agent]
+name = "Skydive"
+log_level = "INFO"
+
+[api]
+host = "127.0.0.1"
+port = 8765
+
+[models]
+provider = "ollama"
+base_url = "http://127.0.0.1:11434"
+model = "qwen2.5:3b"
+
+[security]
+default_policy = "deny"
+require_approval_for_actions = true
+
+[workspaces]
+allowed_roots = []

@@ -1,0 +1,2 @@
+# Wayland and X11 support
+The project targets both, but they require distinct adapters. Wayland access should use XDG Desktop Portals and accessibility APIs where supported. X11 capabilities must be separately detected and permissioned. Session detection alone does not mean desktop control is implemented.

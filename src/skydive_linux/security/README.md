@@ -1,0 +1,2 @@
+# Security
+Default-deny policy, workspace boundaries, approval tokens, capability grants, URL validation, secret redaction, and security events. The model is never the authority for permission decisions.

@@ -1,0 +1,2 @@
+# Ollama setup
+Install Ollama separately and keep its API bound to localhost. Use a small CPU-friendly model and configure it locally. There is no automatic cloud fallback. Structured tool calling and autonomous planning are future milestones.

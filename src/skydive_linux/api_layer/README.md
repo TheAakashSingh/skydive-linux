@@ -1,0 +1,2 @@
+# API layer
+HTTP transport boundary: schemas, route handlers, local-client authentication, server lifecycle, and API versioning. The current working API remains in skydive_linux/api.py during this structure milestone.

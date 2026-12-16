@@ -1,0 +1,2 @@
+# Troubleshooting
+Start with skydive doctor. Include OS release, session type, Python version, and relevant redacted logs. Never attach browser cookies, API tokens, private keys, or unredacted personal screenshots.

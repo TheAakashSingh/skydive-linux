@@ -1,0 +1,2 @@
+# Browser
+Browser session lifecycle, navigation policy, page observation, Playwright adapter, downloads, and action verification. Use isolated profiles and explicit approval for consequential actions. No browser automation is implemented by this scaffold.

@@ -1,0 +1,2 @@
+# Models
+Provider-neutral model interface, Ollama adapter, structured response parsing, tool-call normalization, capability discovery, timeouts, and retries. Ollama is the default; cloud providers are optional and explicit.
