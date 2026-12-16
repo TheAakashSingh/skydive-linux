@@ -1,1 +1,1 @@
-"""Browser observation and automation adapters."""
+"""Browser observation adapters."""
