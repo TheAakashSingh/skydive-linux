@@ -12,7 +12,7 @@ class AgentService:
     def plan(self,request:str)->dict[str,Any]:
         roots=[str(root) for root in self.approvals.registry.workspace_roots]
         if not roots: raise PermissionError("Configure at least one allowed workspace before planning")
-        raw=generate(build_planning_prompt(request,roots),model=self.model,base_url=self.ollama_url,timeout=self.timeout)
+        raw=generate(build_planning_prompt(request,roots),model=self.model,base_url=self.ollama_url,timeout=self.timeout,output_format="json")
         plan=parse_plan(raw)
         # Validate every proposed call before reserving any approval records.
         for step in plan.steps: self.approvals.registry.preview(step.tool,step.arguments)
