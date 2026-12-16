@@ -6,13 +6,24 @@ from typing import Any
 
 SKIP={".git",".venv","venv","node_modules","dist","build","__pycache__"}
 
+def _inside_root(path: Path, root: Path) -> bool:
+    try:
+        path.resolve(strict=True).relative_to(root)
+        return True
+    except (OSError, ValueError):
+        return False
+
 def analyze_project(root: str | Path, max_files: int = 5000) -> dict[str, Any]:
-    base=Path(root).expanduser().resolve()
+    if not isinstance(max_files, int) or isinstance(max_files, bool) or not 1 <= max_files <= 20_000:
+        raise ValueError("max_files must be an integer between 1 and 20000")
+    base=Path(root).expanduser().resolve(strict=True)
     if not base.is_dir():
         raise NotADirectoryError(str(base))
     files=[]; imports: dict[str,int]={}; symbols=[]; errors=[]; count=0
     for path in sorted(base.rglob("*")):
-        if not path.is_file() or any(p in SKIP for p in path.relative_to(base).parts):
+        if not _inside_root(path, base) or not path.is_file():
+            continue
+        if any(p in SKIP for p in path.relative_to(base).parts):
             continue
         if path.suffix.lower() not in {".py",".js",".jsx",".ts",".tsx"}:
             continue
@@ -39,11 +50,10 @@ def analyze_project(root: str | Path, max_files: int = 5000) -> dict[str, Any]:
                 entry["parse"]="error"; errors.append(f"{rel}:{exc.lineno}: {exc.msg}")
         else:
             entry["parse"]="heuristic"
-            for line_no,line in enumerate(source.splitlines(),1):
+            for line in source.splitlines():
                 stripped=line.strip()
-                if stripped.startswith(("import ","export ","const ","function ","class ")):
-                    if stripped.startswith(("import ","export ")):
-                        mod=stripped[:180]
-                        imports[mod]=imports.get(mod,0)+1
+                if stripped.startswith(("import ","export ")):
+                    mod=stripped[:180]
+                    imports[mod]=imports.get(mod,0)+1
         files.append(entry)
-    return {"schema_version":1,"root":str(base),"summary":{"source_files":len(files),"python_symbols":len(symbols),"dependency_references":len(imports)},"files":files,"symbols":symbols,"dependency_references":[{"name":k,"references":v} for k,v in sorted(imports.items(),key=lambda x:(-x[1],x[0]))],"errors":errors,"limitations":["Python syntax is parsed with the standard library AST.","JavaScript/TypeScript analysis is heuristic, not a full parser.","This is source inventory, not a full semantic or vulnerability audit."]}
+    return {"schema_version":1,"root":str(base),"summary":{"source_files":len(files),"python_symbols":len(symbols),"dependency_references":len(imports)},"files":files,"symbols":symbols,"dependency_references":[{"name":k,"references":v} for k,v in sorted(imports.items(),key=lambda x:(-x[1],x[0]))],"errors":errors,"limitations":["Python syntax is parsed with the standard library AST.","JavaScript/TypeScript analysis is heuristic, not a full parser.","Symlinks escaping the workspace root are excluded.","This is source inventory, not a full semantic or vulnerability audit."]}

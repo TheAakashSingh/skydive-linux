@@ -1,8 +1,9 @@
-"""In-memory task lifecycle primitives with optional durable storage."""
+"""Thread-safe task lifecycle primitives with optional durable storage."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
+from enum import Enum
 from threading import RLock
 from uuid import uuid4
 from typing import Any, Protocol

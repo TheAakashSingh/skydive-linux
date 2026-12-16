@@ -1,4 +1,4 @@
-"""Loopback-only HTTP API for tasks and explicitly approved repository actions."""
+"""Loopback-only API for tasks and human-approved repository actions."""
 from __future__ import annotations
 
 import json
@@ -6,22 +6,24 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse
 
+from .agent.service import AgentService
 from .audit import AuditLog
 from .runtime import InvalidTransition, TaskManager, TaskState
+from .storage.sqlite import SQLiteTaskStore
 from .tool_registry import ApprovalGate, ToolRegistry
-
 
 class AgentHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
     def __init__(self, address: tuple[str, int], tasks: TaskManager, audit: AuditLog,
-                 approvals: ApprovalGate | None = None):
+                 approvals: ApprovalGate | None = None,
+                 agent_service: AgentService | None = None):
         self.tasks = tasks
         self.audit = audit
         self.approvals = approvals or ApprovalGate(ToolRegistry())
+        self.agent_service = agent_service
         super().__init__(address, AgentRequestHandler)
-
 
 class AgentRequestHandler(BaseHTTPRequestHandler):
     server: AgentHTTPServer
@@ -32,6 +34,7 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
 
@@ -50,7 +53,19 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
             raise ValueError("JSON request body must be an object")
         return payload
 
+    def _valid_local_origin(self) -> bool:
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        parsed = urlparse(origin)
+        return parsed.scheme in {"http", "https"} and parsed.hostname in {
+            "127.0.0.1", "localhost", "::1"
+        }
+
     def do_GET(self) -> None:
+        if not self._valid_local_origin():
+            self._json(403, {"error": "origin_not_allowed"})
+            return
         path = urlparse(self.path).path
         if path == "/health":
             self._json(200, {"status": "ok", "service": "skydive-linux"})
@@ -68,6 +83,9 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
         self._json(404, {"error": "not_found"})
 
     def do_POST(self) -> None:
+        if not self._valid_local_origin():
+            self._json(403, {"error": "origin_not_allowed"})
+            return
         path = urlparse(self.path).path
         try:
             payload = self._body()
@@ -75,6 +93,25 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
                 task = self.server.tasks.create(payload.get("prompt"))
                 self.server.audit.record("task.created", task_id=task.id)
                 self._json(201, {"task": task.to_dict()})
+                return
+            if path == "/v1/agent/plan":
+                if self.server.agent_service is None:
+                    self._json(503, {"error": "agent_planner_not_configured"})
+                    return
+                task = self.server.tasks.create(payload.get("prompt"))
+                self.server.tasks.transition(task.id, TaskState.OBSERVING)
+                self.server.tasks.transition(task.id, TaskState.PLANNING)
+                try:
+                    plan = self.server.agent_service.plan(task.prompt)
+                    task = self.server.tasks.transition(
+                        task.id, TaskState.AWAITING_APPROVAL, plan=plan["steps"]
+                    )
+                except Exception as exc:
+                    self.server.tasks.transition(task.id, TaskState.FAILED, error=str(exc)[:500])
+                    raise
+                self.server.audit.record("agent.plan_created", task_id=task.id,
+                                         details={"step_count": len(plan["steps"])})
+                self._json(201, {"task": task.to_dict(), "plan": plan})
                 return
             if path.startswith("/v1/tasks/") and path.endswith("/cancel"):
                 task_id = path.split("/")[-2]
@@ -109,25 +146,31 @@ class AgentRequestHandler(BaseHTTPRequestHandler):
         except (ValueError, TypeError) as exc:
             self._json(400, {"error": str(exc)})
         except Exception:
-            self._json(500, {"error": "internal_error"})
+            self._json(502, {"error": "agent_operation_failed"})
 
     def log_message(self, format: str, *args: Any) -> None:
         return
 
-
 def serve(host: str = "127.0.0.1", port: int = 8765,
           audit_path: str = "~/.local/state/skydive/audit.jsonl",
-          workspace_roots: list[str] | None = None) -> None:
-    """Start the local API. Non-loopback binds are deliberately rejected."""
+          workspace_roots: list[str] | None = None,
+          task_db: str = "~/.local/state/skydive/tasks.sqlite3",
+          model: str = "qwen2.5:3b",
+          ollama_url: str = "http://127.0.0.1:11434") -> None:
+    """Start the loopback-only local API with durable task storage."""
     if host not in {"127.0.0.1", "::1", "localhost"}:
         raise ValueError("The agent API may only bind to loopback addresses")
-    tasks = TaskManager()
+    store = SQLiteTaskStore(task_db)
+    tasks = TaskManager(store)
     audit = AuditLog(audit_path)
-    approvals = ApprovalGate(ToolRegistry(workspace_roots))
-    server = AgentHTTPServer((host, port), tasks, audit, approvals)
+    registry = ToolRegistry(workspace_roots)
+    approvals = ApprovalGate(registry)
+    agent_service = AgentService(approvals, model=model, ollama_url=ollama_url)
+    server = AgentHTTPServer((host, port), tasks, audit, approvals, agent_service)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         server.server_close()
+        store.close()

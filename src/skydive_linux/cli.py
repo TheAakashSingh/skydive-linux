@@ -10,7 +10,7 @@ from .ollama import generate,OllamaError
 from .api import serve as serve_api
 
 def build_parser() -> argparse.ArgumentParser:
-    parser=argparse.ArgumentParser(prog="skydive",description="Read-only Linux and repository inspection toolkit")
+    parser=argparse.ArgumentParser(prog="skydive",description="Local-first Linux agent and repository intelligence toolkit")
     parser.add_argument("--version",action="version",version=f"skydive {__version__}")
     sub=parser.add_subparsers(dest="command",required=True)
     doctor=sub.add_parser("doctor",help="Show Linux desktop/session diagnostics"); doctor.set_defaults(func=lambda a:desktop_info())
@@ -30,17 +30,22 @@ def build_parser() -> argparse.ArgumentParser:
     server.add_argument("--host",default="127.0.0.1")
     server.add_argument("--port",type=int,default=8765)
     server.add_argument("--audit-log",default="~/.local/state/skydive/audit.jsonl")
+    server.add_argument("--task-db",default="~/.local/state/skydive/tasks.sqlite3")
+    server.add_argument("--model",default="qwen2.5:3b")
+    server.add_argument("--ollama-url",default="http://127.0.0.1:11434")
     server.add_argument("--workspace",action="append",default=[],help="Allowed workspace root (repeatable)")
-    server.set_defaults(func=lambda a:serve_api(a.host,a.port,a.audit_log,a.workspace))
+    server.set_defaults(func=lambda a:serve_api(a.host,a.port,a.audit_log,a.workspace,a.task_db,a.model,a.ollama_url))
     return parser
 
 def main() -> None:
     args=build_parser().parse_args()
     try:
-        result=args.func(args); rendered=json.dumps(result,indent=2,ensure_ascii=False)+"\n"
-        if getattr(args,"out",None):
-            args.out.expanduser().write_text(rendered,encoding="utf-8"); print(f"Report written to {args.out}")
-        else: sys.stdout.write(rendered)
+        result=args.func(args)
+        if result is not None:
+            rendered=json.dumps(result,indent=2,ensure_ascii=False)+"\n"
+            if getattr(args,"out",None):
+                args.out.expanduser().write_text(rendered,encoding="utf-8"); print(f"Report written to {args.out}")
+            else: sys.stdout.write(rendered)
     except (OSError,ValueError,PermissionError,OllamaError) as exc:
         print(f"error: {exc}",file=sys.stderr); raise SystemExit(2) from exc
 
