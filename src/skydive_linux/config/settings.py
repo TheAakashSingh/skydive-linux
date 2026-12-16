@@ -31,6 +31,8 @@ def load_settings(path: str | Path | None = None) -> Settings:
     """Load TOML settings, apply environment overrides, and validate boundaries."""
     config_path = Path(path).expanduser() if path is not None else Path("~/.config/skydive/config.toml").expanduser()
     data: dict[str, Any] = {}
+    if path is not None and not config_path.is_file():
+        raise FileNotFoundError(str(config_path))
     if config_path.exists():
         try:
             with config_path.open("rb") as stream:
