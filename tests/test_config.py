@@ -3,7 +3,7 @@ from skydive_linux.config.settings import load_settings
 
 def test_defaults_are_local_and_default_deny(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    settings = load_settings(tmp_path / "missing.toml")
+    settings = load_settings()
     assert settings.api_host == "127.0.0.1"
     assert settings.model_provider == "ollama"
     assert settings.workspace_roots == ()
