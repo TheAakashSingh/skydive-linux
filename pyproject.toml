@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "skydive-linux"
 version = "0.1.0"
-description = "An independent, safety-first Linux toolkit for repository inspection and desktop diagnostics."
+description = "An independent, safety-first local Linux agent runtime for repository intelligence and computer-use foundations."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
